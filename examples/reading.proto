@@ -1,0 +1,23 @@
+// The schema the examples embed. Rebuild their SCHEMA constant with
+//   protoc -I examples -I /usr/include --include_imports \
+//       --descriptor_set_out=/dev/stdout examples/reading.proto | base64 -w0
+syntax = "proto3";
+
+package demo.v1;
+
+import "google/protobuf/timestamp.proto";
+
+enum Unit {
+  UNIT_UNSPECIFIED = 0;
+  UNIT_CELSIUS = 1;
+  UNIT_PERCENT = 2;
+}
+
+message Reading {
+  string sensor = 1;
+  google.protobuf.Timestamp taken_at = 2;
+  repeated double values = 3;
+  Unit unit = 4;
+  map<string, string> labels = 5;
+  optional int64 sequence = 6;
+}

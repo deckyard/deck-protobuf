@@ -1,0 +1,15 @@
+// proto2 schema with a group field, which the deck refuses.
+syntax = "proto2";
+
+package legacy.groups;
+
+message WithGroup {
+  optional int32 id = 1;
+  optional group Item = 2 {
+    optional string name = 3;
+  }
+}
+
+message Plain {
+  optional int32 id = 1;
+}

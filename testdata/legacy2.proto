@@ -1,0 +1,24 @@
+// proto2 schema for the deck's tests: required fields, defaults, closed
+// enums, explicit packing.
+syntax = "proto2";
+
+package legacy;
+
+enum Level {
+  LOW = 1;
+  HIGH = 2;
+}
+
+message Record {
+  required string id = 1;
+  optional int32 count = 2 [default = 7];
+  optional Level level = 3 [default = HIGH];
+  repeated int32 packed_ints = 4 [packed = true];
+  repeated int32 plain_ints = 5;
+  repeated Level levels = 6;
+  optional Inner inner = 7;
+  optional string note = 8 [default = "none"];
+  message Inner {
+    required int32 a = 1;
+  }
+}

@@ -1,0 +1,16 @@
+f_double: nan
+f_float: -inf
+f_int32: -2147483648
+f_int64: -9223372036854775808
+f_uint32: 4294967295
+f_uint64: 18446744073709551615
+f_sint32: -2147483648
+f_sint64: 9223372036854775807
+f_fixed32: 4294967295
+f_fixed64: 9223372036854775808
+f_sfixed32: -2147483648
+f_sfixed64: -1
+f_bool: true
+f_string: "Grüße, \"proto\""
+f_bytes: "\000\377\376"
+f_color: COLOR_RED

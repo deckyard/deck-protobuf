@@ -1,0 +1,6 @@
+id: "r1"
+count: 0
+packed_ints: [1, 2]
+plain_ints: [3, 4]
+levels: [LOW, HIGH]
+inner { a: 5 }

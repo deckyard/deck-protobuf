@@ -1,0 +1,18 @@
+[package]
+name = "@deckyard/protobuf"
+version = "0.1.0"
+description = "Protocol Buffers by schema: descriptors from a FileDescriptorSet, messages as canonical ProtoJSON over the core protobuf wire library"
+license = "LGPL-3.0-only"
+authors = ["mplx <mplx@jennifer-lang.dev>"]
+# Pure computation over bytes and JSON: no network, files or processes.
+capabilities = []
+keywords = ["protobuf", "protocol-buffers", "protojson", "descriptor", "schema", "serialization", "json"]
+
+[package.urls]
+deck = "https://raw.githubusercontent.com/deckyard/deck-protobuf/main/deck.toml"
+homepage = "https://github.com/deckyard/deck-protobuf"
+manual = "https://deckyard.github.io/deck-protobuf/"
+
+[engines]
+jennifer = ">=0.29.0"
+jennifer-tiny = ">=0.29.0"

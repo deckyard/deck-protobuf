@@ -1,0 +1,12 @@
+name: "circle"
+radius: 2.5
+weight: 0
+origin { x: 7 y: -7 label: "o" }
+tags { key: "a" value: 1 }
+tags { key: "b" value: 0 }
+by_id { key: -3 value { } }
+by_id { key: 10 value { x: 1 } }
+by_flag { key: false value: "no" }
+by_flag { key: true value: "yes" }
+colors { key: 2 value: COLOR_GREEN }
+colors { key: 9 value: COLOR_UNSPECIFIED }

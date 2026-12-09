@@ -1,0 +1,25 @@
+at { seconds: 1700000000 nanos: 123000000 }
+took { seconds: -1 nanos: -500000000 }
+meta {
+  fields { key: "n" value { number_value: 1.5 } }
+  fields { key: "ok" value { bool_value: true } }
+  fields { key: "list" value { list_value { values { string_value: "x" } values { null_value: NULL_VALUE } } } }
+  fields { key: "obj" value { struct_value { fields { key: "k" value { string_value: "v" } } } } }
+}
+any_value { string_value: "hi" }
+list { values { number_value: 2 } values { bool_value: false } }
+payload { [type.googleapis.com/test.v1.Point] { x: 1 y: 2 } }
+mask { paths: "f_double" paths: "origin.label" }
+maybe_int { value: 0 }
+maybe_text { value: "t" }
+maybe_big { value: -5 }
+maybe_flag { }
+maybe_bytes { value: "\001" }
+maybe_double { value: 0.25 }
+maybe_ubig { value: 18446744073709551615 }
+nothing { }
+null_value: NULL_VALUE
+times { seconds: -62135596800 }
+times { seconds: 253402300799 nanos: 999999999 }
+maybe_float { value: 1.1 }
+maybe_uint { value: 4294967295 }

@@ -1,0 +1,8 @@
+// An editions file, which the deck refuses.
+edition = "2023";
+
+package ed;
+
+message Thing {
+  int32 id = 1;
+}
