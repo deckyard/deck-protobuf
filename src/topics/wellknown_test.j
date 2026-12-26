@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - white-box tests for the well-known types. Spliced into
 # protobuf_test.j via include.
 
-def const JSON_KNOWN as string init '{"at":"2023-11-14T22:13:20.123Z","took":"-1.500s","meta":{"list":["x",null],"n":1.5,"obj":{"k":"v"},"ok":true},"anyValue":"hi","list":[2.0,false],"payload":{"@type":"type.googleapis.com/test.v1.Point","x":1,"y":2},"mask":"fDouble,origin.label","maybeInt":0,"maybeText":"t","maybeBig":"-5","maybeFlag":false,"maybeBytes":"AQ==","maybeDouble":0.25,"maybeUbig":"18446744073709551615","nothing":{},"times":["0001-01-01T00:00:00Z","9999-12-31T23:59:59.999999999Z"],"maybeFloat":1.1,"maybeUint":4294967295}';
+def const JSON_KNOWN as string init '{"at":"2023-11-14T22:13:20.123Z","took":"-1.500s",' +
+    '"meta":{"list":["x",null],"n":1.5,"obj":{"k":"v"},"ok":true},"anyValue":"hi","list":[2.0,' +
+    'false],"payload":{"@type":"type.googleapis.com/test.v1.Point","x":1,"y":2},"mask":"fDouble,' +
+    'origin.label","maybeInt":0,"maybeText":"t","maybeBig":"-5","maybeFlag":false,' +
+    '"maybeBytes":"AQ==","maybeDouble":0.25,"maybeUbig":"18446744073709551615","nothing":{},' +
+    '"times":["0001-01-01T00:00:00Z","9999-12-31T23:59:59.999999999Z"],"maybeFloat":1.1,' +
+    '"maybeUint":4294967295}';
 
 func testWellKnownTypesMatchProtocsSample() {
     testing.assertEqual(decode3("test.v1.Known", WIRE_KNOWN), JSON_KNOWN);
@@ -154,7 +160,7 @@ func testNullValueFieldsAreNull() {
     def o as Options init options();
     $o.emitDefaults = true;
     $o.enumsAsInts = true;
-    def v as json.Value init decodeWith(schema3(), "test.v1.Known", binary.make(0), $o);
+    def v as json.Value init decode(schema3(), "test.v1.Known", binary.make(0), $o);
     testing.assertEqual(json.encode($v), '{"nullValue":null,"times":[]}');
 }
 

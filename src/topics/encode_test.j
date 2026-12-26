@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - white-box tests for encoding ProtoJSON. Spliced into
 # protobuf_test.j via include.
@@ -42,7 +42,8 @@ func testDefaultsWithoutPresenceAreLeftOut() {
     testing.assertEqual(
         len(encode3(
             "test.v1.Scalars",
-            '{"fInt32": 0, "fString": "", "fBool": false, "fBytes": "", "fDouble": 0, "fColor": "COLOR_UNSPECIFIED", "fInt64": "0"}')),
+            '{"fInt32": 0, "fString": "", "fBool": false, "fBytes": "", "fDouble": 0, "fColor": ' +
+                '"COLOR_UNSPECIFIED", "fInt64": "0"}')),
         0);
     testing.assertEqual(
         encode3("test.v1.Scalars", '{"fDouble": "-0"}'),
@@ -127,7 +128,8 @@ func testMapsWriteOneEntryPerKeyInObjectOrder() {
     testing.assertEqual(
         encode3(
             "test.v1.Shape",
-            '{"tags": {"b": 0, "a": 1}, "byId": {"-3": {}}, "byFlag": {"true": ""}, "colors": {"4294967295": "COLOR_RED"}}'),
+            '{"tags": {"b": 0, "a": 1}, "byId": {"-3": {}}, "byFlag": {"true": ""}, "colors": ' +
+                '{"4294967295": "COLOR_RED"}}'),
         $want);
 }
 
@@ -209,7 +211,7 @@ func encodeNested(depth as int, limit as int) as bytes {
     }
     def o as Options init options();
     $o.maxDepth = $limit;
-    return encodeWith(schema3(), "test.v1.Node", $v, $o);
+    return encode(schema3(), "test.v1.Node", $v, $o);
 }
 
 func testEncodeNestingIsBounded() {
@@ -219,6 +221,13 @@ func testEncodeNestingIsBounded() {
         "n");
     testing.assertThrowsArgs("encodeNested", [11, 10], "limit");
     testing.assertThrowsArgs("encodeNested", [1, -5], ERROR_KIND);
+}
+
+func testEncodeWithIsEncode() {
+    def v as json.Value init json.map({"x": 3});
+    testing.assertEqual(
+        encodeWith(schema3(), "test.v1.Point", $v, Options{}),
+        encode(schema3(), "test.v1.Point", $v));
 }
 
 func testRoundTripsAreStable() {

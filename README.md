@@ -43,7 +43,7 @@ def wire as bytes init protobuf.encode($s, "shop.v1.Order", json.set($order, "/n
 
 ## Requirements
 
-Jennifer 0.29.0 or newer (core `protobuf`). Pure computation: no network,
+Jennifer 0.31.0 or newer. Pure computation: no network,
 no binaries, no capabilities. Runs on `jennifer-tiny`. Schemas are compiled
 with protoc or buf beforehand; proto2 and proto3 files are read, editions
 files are not yet.

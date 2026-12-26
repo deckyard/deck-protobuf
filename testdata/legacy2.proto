@@ -22,3 +22,17 @@ message Record {
     required int32 a = 1;
   }
 }
+
+enum Shade {
+  NONE = 0;
+  DARK = 1;
+}
+
+message Picks {
+  oneof kind {
+    Record.Inner inner = 1;
+    int32 number = 2;
+    Shade shade = 3;
+  }
+  map<string, Shade> shades = 4;
+}

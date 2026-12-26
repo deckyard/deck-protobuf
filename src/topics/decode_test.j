@@ -1,15 +1,26 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - white-box tests for decoding to ProtoJSON. The expected texts
 # are protoc's samples (testdata/*.txtpb) in ProtoJSON. Spliced into
 # protobuf_test.j via include.
 
-def const JSON_SCALARS as string init '{"fDouble":"NaN","fFloat":"-Infinity","fInt32":-2147483648,"fInt64":"-9223372036854775808","fUint32":4294967295,"fUint64":"18446744073709551615","fSint32":-2147483648,"fSint64":"9223372036854775807","fFixed32":4294967295,"fFixed64":"9223372036854775808","fSfixed32":-2147483648,"fSfixed64":"-1","fBool":true,"fString":"Grüße, \"proto\"","fBytes":"AP/+","fColor":"COLOR_RED"}';
-def const JSON_REPEATS as string init '{"ints":[1,-1,300],"loose":[5,-6],"doubles":[0.5,-2.25,"Infinity"],"bigs":["0","18446744073709551615"],"names":["a",""],"blobs":["AQI=",""],"colors":["COLOR_RED","COLOR_UNSPECIFIED"],"points":[{"x":1},{}],"flags":[true,false,true],"floats":[0.1,3.4028235e+38],"zigs":["-1","1","-9223372036854775808"]}';
-def const JSON_SHAPE as string init '{"name":"circle","radius":2.5,"weight":0,"origin":{"x":7,"y":-7,"caption":"o"},"tags":{"a":1,"b":0},"byId":{"-3":{},"10":{"x":1}},"byFlag":{"false":"no","true":"yes"},"colors":{"2":"COLOR_GREEN","9":"COLOR_UNSPECIFIED"}}';
-def const JSON_RECORD as string init '{"id":"r1","count":0,"packedInts":[1,2],"plainInts":[3,4],"levels":["LOW","HIGH"],"inner":{"a":5}}';
+def const JSON_SCALARS as string init '{"fDouble":"NaN","fFloat":"-Infinity",' +
+    '"fInt32":-2147483648,"fInt64":"-9223372036854775808","fUint32":4294967295,' +
+    '"fUint64":"18446744073709551615","fSint32":-2147483648,"fSint64":"9223372036854775807",' +
+    '"fFixed32":4294967295,"fFixed64":"9223372036854775808","fSfixed32":-2147483648,' +
+    '"fSfixed64":"-1","fBool":true,"fString":"Grüße, \"proto\"","fBytes":"AP/+",' +
+    '"fColor":"COLOR_RED"}';
+def const JSON_REPEATS as string init '{"ints":[1,-1,300],"loose":[5,-6],"doubles":[0.5,-2.25,' +
+    '"Infinity"],"bigs":["0","18446744073709551615"],"names":["a",""],"blobs":["AQI=",""],' +
+    '"colors":["COLOR_RED","COLOR_UNSPECIFIED"],"points":[{"x":1},{}],"flags":[true,false,true],' +
+    '"floats":[0.1,3.4028235e+38],"zigs":["-1","1","-9223372036854775808"]}';
+def const JSON_SHAPE as string init '{"name":"circle","radius":2.5,"weight":0,"origin":{"x":7,' +
+    '"y":-7,"caption":"o"},"tags":{"a":1,"b":0},"byId":{"-3":{},"10":{"x":1}},' +
+    '"byFlag":{"false":"no","true":"yes"},"colors":{"2":"COLOR_GREEN","9":"COLOR_UNSPECIFIED"}}';
+def const JSON_RECORD as string init '{"id":"r1","count":0,"packedInts":[1,2],"plainInts":[3,4],' +
+    '"levels":["LOW","HIGH"],"inner":{"a":5}}';
 
 func options() as Options {
     return Options{emitDefaults: false, enumsAsInts: false, protoNames: false, maxDepth: 0};
@@ -36,15 +47,17 @@ func testAnEmptyMessageIsAnEmptyObject() {
 func testEmitDefaultsWritesFieldsWithoutPresence() {
     def o as Options init options();
     $o.emitDefaults = true;
-    def v as json.Value init decodeWith(schema3(), "test.v1.Scalars", binary.make(0), $o);
+    def v as json.Value init decode(schema3(), "test.v1.Scalars", binary.make(0), $o);
     testing.assertEqual(
         json.encode($v),
-        '{"fDouble":0.0,"fFloat":0.0,"fInt32":0,"fInt64":"0","fUint32":0,"fUint64":"0","fSint32":0,"fSint64":"0","fFixed32":0,"fFixed64":"0","fSfixed32":0,"fSfixed64":"0","fBool":false,"fString":"","fBytes":"","fColor":"COLOR_UNSPECIFIED"}');
-    def shape as json.Value init decodeWith(schema3(), "test.v1.Shape", binary.make(0), $o);
+        '{"fDouble":0.0,"fFloat":0.0,"fInt32":0,"fInt64":"0","fUint32":0,"fUint64":"0",' +
+            '"fSint32":0,"fSint64":"0","fFixed32":0,"fFixed64":"0","fSfixed32":0,"fSfixed64":"0",' +
+            '"fBool":false,"fString":"","fBytes":"","fColor":"COLOR_UNSPECIFIED"}');
+    def shape as json.Value init decode(schema3(), "test.v1.Shape", binary.make(0), $o);
     testing.assertEqual(
         json.encode($shape),
         '{"name":"","tags":{},"byId":{},"byFlag":{},"colors":{}}');
-    def r as json.Value init decodeWith(
+    def r as json.Value init decode(
         schema3(),
         "test.v1.Repeats",
         wire.encode([wire.varintField(1, 0)]),
@@ -57,7 +70,7 @@ func testEnumsAsIntsAndProtoNames() {
     def o as Options init options();
     $o.enumsAsInts = true;
     $o.protoNames = true;
-    def v as json.Value init decodeWith(schema3(), "test.v1.Shape", unbase64(WIRE_SHAPE), $o);
+    def v as json.Value init decode(schema3(), "test.v1.Shape", unbase64(WIRE_SHAPE), $o);
     testing.assertEqual(json.encode(json.get($v, "/colors")), '{"2":2,"9":0}');
     testing.assertEqual(json.encode(json.get($v, "/origin")), '{"x":7,"y":-7,"label":"o"}');
     testing.assertTrue(json.has($v, "/by_id"));
@@ -110,6 +123,17 @@ func testTheLastOneofMemberWins() {
     testing.assertEqual(decode3("test.v1.Shape", $back), '{"note":""}');
 }
 
+func testAnotherOneofMemberClearsTheEarlierOnes() {
+    def data as string init wireText([
+        wire.messageField(2, [wire.varintField(1, 1)]),
+        wire.doubleField(3, 1.5),
+        wire.messageField(2, [wire.varintField(2, 2)])
+    ]);
+    testing.assertEqual(decode3("test.v1.Shape", $data), '{"center":{"y":2}}');
+    def unknown as string init wireText([wire.varintField(2, 5), wire.varintField(3, 9)]);
+    testing.assertEqual(decode2("legacy.Picks", $unknown), '{"number":5}');
+}
+
 func testPackedAndUnpackedRepeatedFieldsMix() {
     def data as string init wireText([
         wire.varintField(1, 7),
@@ -158,6 +182,22 @@ func testClosedEnumsDropUnknownNumbers() {
     $many[] = wire.varintField(6, 9);
     $many[] = wire.varintField(6, 2);
     testing.assertEqual(decode2("legacy.Record", wireText($many)), '{"id":"r","levels":["HIGH"]}');
+}
+
+func testAnUnknownClosedEnumLeavesTheMapEntryBefore() {
+    def data as string init wireText([
+        wire.messageField(4, [wire.stringField(1, "k"), wire.varintField(2, 1)]),
+        wire.messageField(4, [wire.stringField(1, "k"), wire.varintField(2, 9)]),
+        wire.messageField(4, [wire.stringField(1, "n"), wire.varintField(2, 9)])
+    ]);
+    testing.assertEqual(decode2("legacy.Picks", $data), '{"shades":{"k":"DARK"}}');
+}
+
+func testDecodeWithIsDecode() {
+    def o as Options init Options{enumsAsInts: true};
+    testing.assertEqual(
+        json.encode(decodeWith(schema3(), "test.v1.Shape", unbase64(WIRE_SHAPE), $o)),
+        json.encode(decode(schema3(), "test.v1.Shape", unbase64(WIRE_SHAPE), $o)));
 }
 
 func testRequiredFieldsMustBeThere() {
@@ -223,7 +263,7 @@ func nested(depth as int) as bytes {
 func decodeNested(depth as int, limit as int) as json.Value {
     def o as Options init options();
     $o.maxDepth = $limit;
-    return decodeWith(schema3(), "test.v1.Node", nested($depth), $o);
+    return decode(schema3(), "test.v1.Node", nested($depth), $o);
 }
 
 func testNestingIsBounded() {

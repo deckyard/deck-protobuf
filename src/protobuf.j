@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 /**
  * Protocol Buffers by schema: message types read from a `FileDescriptorSet`,
@@ -166,8 +166,7 @@ export def struct Schema {
 };
 
 /**
- * How `decodeWith` writes ProtoJSON and how deep both directions go. The
- * zero value is `decode`'s behaviour.
+ * How `decode` writes ProtoJSON and how deep both directions go.
  *
  * @field emitDefaults {bool} also write fields without presence that hold
  *   their default (`0`, `""`, `false`, the first enum value, `[]`, `{}`);
@@ -180,10 +179,10 @@ export def struct Schema {
  *   one above the default is refused. Deeper data throws `"limit"`
  */
 export def struct Options {
-    emitDefaults as bool,
-    enumsAsInts as bool,
-    protoNames as bool,
-    maxDepth as int
+    emitDefaults as bool init false,
+    enumsAsInts as bool init false,
+    protoNames as bool init false,
+    maxDepth as int init 0
 };
 
 include "topics/scalars.j";

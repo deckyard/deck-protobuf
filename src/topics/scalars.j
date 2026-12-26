@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - scalar conversions between wire values and ProtoJSON: 64-bit
 # integers as decimal strings, unsigned 64-bit values held as their bit
@@ -426,10 +426,12 @@ func jsonFloatBits(v as json.Value, kind as string, path as string) as int {
                 return FLOAT_INF;
             }
             return DOUBLE_INF; }
-            when "-Infinity" { if ($kind == "float") {
-                return FLOAT_NEG_INF;
+            when "-Infinity" {
+                if ($kind == "float") {
+                    return FLOAT_NEG_INF;
+                }
+                return DOUBLE_NEG_INF;
             }
-            return DOUBLE_NEG_INF; }
         }
         if (not isJsonNumber($s)) {
             fail("{$kind} expects a number, got the string \"{$s}\"", $path);

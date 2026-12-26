@@ -1,7 +1,7 @@
 #!/usr/bin/env -S jennifer run
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 /**
  * A sensor reading through both directions: ProtoJSON to the binary wire
@@ -60,4 +60,4 @@ def o as pb.Options;
 $o.emitDefaults = true;
 $o.enumsAsInts = true;
 $o.protoNames = true;
-io.printf("%s\n", json.encode(pb.decodeWith($s, "demo.v1.Reading", $edited, $o)));
+io.printf("%s\n", json.encode(pb.decode($s, "demo.v1.Reading", $edited, $o)));

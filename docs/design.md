@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -45,7 +42,8 @@ scope (it needs HTTP/2).
   there is no option to ignore them, as a misspelt key would otherwise
   vanish.
 - **Closed (proto2) enums**: an unknown number on the wire is dropped, as
-  protobuf's own parsers move it to the unknown fields, which ProtoJSON drops.
+  protobuf's own parsers move it to the unknown fields, which ProtoJSON drops;
+  the member of its oneof and the map entry of its key set before it stay.
   `encode` refuses it. An open (proto3) enum keeps an unknown number as a
   JSON number both ways.
 - **Presence decides what is written.** A field without presence (a proto3
@@ -63,7 +61,7 @@ scope (it needs HTTP/2).
 - **Wire semantics.** The last occurrence of a scalar wins; every occurrence
   of a singular message field is merged (their payloads concatenated and
   decoded once, which is protobuf's merge); the last member of a oneof on the
-  wire wins; packed and unpacked repeated fields mix.
+  wire wins and clears the others; packed and unpacked repeated fields mix.
 - **Numbers.** 64-bit integers are decimal strings on output; a uint64 or
   fixed64 at or above 2^63 is held as its bit pattern in an `int` and written
   in decimal. Doubles and floats keep `"NaN"`, `"Infinity"` and `"-Infinity"`
@@ -129,7 +127,7 @@ refused.
 - The schemas and samples are in `testdata/`: a proto3 schema with every
   scalar, enums, oneofs, maps, packing, `optional` and the well-known types; a
   proto2 schema with required fields, defaults and closed enums; one with a
-  group; one editions file. `tools/gen-fixtures.sh` runs protoc 36.1 over
+  group; one editions file. `tools/gen-fixtures.sh` runs protoc 37.1 over
   them and writes the descriptor sets and protoc's encoding of each
   text-format sample into `src/topics/fixtures/samples_test.j`, because the
   overlays run from a copy of `src/` alone.
@@ -150,12 +148,11 @@ refused.
 - A NaN's payload is not kept: `"NaN"` encodes as the canonical quiet NaN.
 - A `Value` holding an integer beyond 2^53 rounds it, as `number_value` is a
   double.
-- `decode` builds each object one field at a time, so a message with very
+- `decode` builds each object one field at a time, so a message type with very
   many fields costs time quadratic in their number; repeated fields and maps
   are built in one step.
 
 ## Dependencies on the interpreter
 
-Floor `>=0.29.0`, the first release with the core `protobuf` library
-(M30.14). No capabilities. Declares `jennifer-tiny`: the deck is pure
+Floor `>=0.31.0`: optional parameters and struct field defaults. No capabilities. Declares `jennifer-tiny`: the deck is pure
 computation and core `protobuf` is in both binaries. No `[decks]`.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - ProtoJSON to the binary wire format. Spliced into protobuf.j via
 # include.
@@ -26,42 +26,36 @@ def struct Put {
  * @param s {Schema} the schema
  * @param typeName {string} the message type's full name
  * @param v {json.Value} the message in ProtoJSON form
+ * @param opts? {Options} `maxDepth` lowers the nesting limit; the other
+ *   fields shape only the JSON `decode` writes
  * @return {bytes} the encoded message
  * @throws protoschema an unknown type or field, a value of the wrong JSON
  *   type or out of its range, a field given twice, two members of one oneof,
- *   a missing required field, an unknown enum name
- * @throws limit messages nested deeper than `MAX_DEPTH`
+ *   a missing required field, an unknown enum name, a `maxDepth` out of range
+ * @throws limit messages nested deeper than the limit
  * @example
  *   def wire as bytes init protobuf.encode($s, "test.v1.Point", json.decode('{"x": 3, "y": 4}'));
  */
-export func encode(s as Schema, typeName as string, v as json.Value) as bytes {
-    return encodeWith(
-        $s,
-        $typeName,
-        $v,
-        Options{emitDefaults: false, enumsAsInts: false, protoNames: false, maxDepth: 0});
+export func encode(s as Schema, typeName as string, v as json.Value, opts? as Options) as bytes {
+    def limit as int init depthLimit($opts);
+    def md as MessageDesc init messageType($s, $typeName);
+    return wire.encode(encodeMessage($s, $md, $v, $opts, 1, $limit, $typeName));
 }
 
 /**
- * `encode` under a lower nesting limit (`Options.maxDepth`; the other
- * options shape only the JSON `decodeWith` writes).
+ * `encode` under a lower nesting limit.
  *
  * @param s {Schema} the schema
  * @param typeName {string} the message type's full name
  * @param v {json.Value} the message in ProtoJSON form
  * @param o {Options} the options
  * @return {bytes} the encoded message
- * @throws protoschema as `encode`; a `maxDepth` out of range
+ * @throws protoschema as `encode`
  * @throws limit messages nested deeper than the limit
- * @example
- *   def o as protobuf.Options;
- *   $o.maxDepth = 8;
- *   def wire as bytes init protobuf.encodeWith($s, "test.v1.Node", $tree, $o);
+ * @deprecated use `protobuf.encode`; removed in 0.3.0
  */
 export func encodeWith(s as Schema, typeName as string, v as json.Value, o as Options) as bytes {
-    def limit as int init depthLimit($o);
-    def md as MessageDesc init messageType($s, $typeName);
-    return wire.encode(encodeMessage($s, $md, $v, $o, 1, $limit, $typeName));
+    return encode($s, $typeName, $v, $o);
 }
 
 /**

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - binary wire format to ProtoJSON. Spliced into protobuf.j via
 # include.
@@ -25,45 +25,42 @@ def struct Got {
  * @param s {Schema} the schema
  * @param typeName {string} the message type's full name
  * @param data {bytes} the encoded message
+ * @param opts? {Options} defaults written, enums as numbers, proto names as
+ *   keys, a lower nesting limit; left out, none of them
  * @return {json.Value} the message as a JSON object (or the special form of
  *   a well-known type)
  * @throws protoschema an unknown type, a field of the wrong wire type, a
- *   missing required field, a well-known type out of its range
+ *   missing required field, a well-known type out of its range, a `maxDepth`
+ *   out of range
  * @throws protobuf malformed wire data or invalid UTF-8 (core `protobuf`)
- * @throws limit messages nested deeper than `MAX_DEPTH`
+ * @throws limit messages nested deeper than the limit
  * @example
  *   def msg as json.Value init protobuf.decode($s, "test.v1.Point", $wire);
  *   io.printf("%s\n", json.encode($msg));   # {"x":3,"y":4}
+ *   def o as protobuf.Options init protobuf.Options{emitDefaults: true};
+ *   def full as json.Value init protobuf.decode($s, "test.v1.Point", $wire, $o);
  */
-export func decode(s as Schema, typeName as string, data as bytes) as json.Value {
-    return decodeWith(
-        $s,
-        $typeName,
-        $data,
-        Options{emitDefaults: false, enumsAsInts: false, protoNames: false, maxDepth: 0});
+export func decode(s as Schema, typeName as string, data as bytes, opts? as Options) as json.Value {
+    def limit as int init depthLimit($opts);
+    def md as MessageDesc init messageType($s, $typeName);
+    return decodeMessage($s, $md, $data, $opts, 1, $limit, $typeName);
 }
 
 /**
- * `decode` shaped by `Options`: defaults written, enums as numbers, proto
- * field names as keys, a lower nesting limit.
+ * `decode` shaped by `Options`.
  *
  * @param s {Schema} the schema
  * @param typeName {string} the message type's full name
  * @param data {bytes} the encoded message
- * @param o {Options} the options; the zero value is `decode`
+ * @param o {Options} the options
  * @return {json.Value} the message
- * @throws protoschema as `decode`; a `maxDepth` out of range
+ * @throws protoschema as `decode`
  * @throws protobuf malformed wire data (core `protobuf`)
  * @throws limit messages nested deeper than the limit
- * @example
- *   def o as protobuf.Options;
- *   $o.emitDefaults = true;
- *   def msg as json.Value init protobuf.decodeWith($s, "test.v1.Point", $wire, $o);
+ * @deprecated use `protobuf.decode`; removed in 0.3.0
  */
 export func decodeWith(s as Schema, typeName as string, data as bytes, o as Options) as json.Value {
-    def limit as int init depthLimit($o);
-    def md as MessageDesc init messageType($s, $typeName);
-    return decodeMessage($s, $md, $data, $o, 1, $limit, $typeName);
+    return decode($s, $typeName, $data, $o);
 }
 
 /**
@@ -148,29 +145,35 @@ func decodePlain(
     path as string) as json.Value {
     refuseGroups($md, $path);
     def seen as map of int to list of wire.Field;
-    def lastOneof as map of string to int;
+    def member as map of string to int;
     for (def f in wire.decode($data)) {
         if (not maps.has($md.byNumber, $f.number)) {
             continue;
+        }
+        def fd as FieldDesc init $md.fields[$md.byNumber[$f.number]];
+        if ($fd.oneof != "") {
+            if ($fd.kind == "enum") {
+                checkWire($fd, $f, false, $path + "." + $fd.name);
+                if (not keeps($s, $fd, rawInts("enum", $f)[0])) {
+                    continue;
+                }
+            }
+            def previous as int init maps.get($member, $fd.oneof, $f.number);
+            if ($previous != $f.number) {
+                $seen = maps.delete($seen, $previous);
+            }
+            $member[$fd.oneof] = $f.number;
         }
         if (not maps.has($seen, $f.number)) {
             $seen[$f.number] = [];
         }
         $seen[$f.number][] = $f;
-        def oneof as string init $md.fields[$md.byNumber[$f.number]].oneof;
-        if ($oneof != "") {
-            $lastOneof[$oneof] = $f.number;
-        }
     }
     def out as json.Value init json.map();
     for (def fd in $md.fields) {
         def key as string init $fd.jsonName;
         if ($o.protoNames) {
             $key = $fd.name;
-        }
-        if ($fd.oneof != "" and maps.has($lastOneof, $fd.oneof) and $lastOneof[$fd.oneof] !=
-            $fd.number) {
-            continue;
         }
         def where as string init $path + "." + $fd.name;
         def got as Got;
@@ -626,8 +629,6 @@ func decodeMap(
         def got as Got init decodeSingular($s, $valueFd, $valueOcc, $o, $depth, $limit, $where);
         if ($got.present) {
             $values[$key] = $got.value;
-        } elseif (maps.has($values, $key)) {
-            $values = maps.delete($values, $key);
         }
     }
     def keys as list of string init maps.keys($values);
@@ -636,11 +637,11 @@ func decodeMap(
     } else {
         $keys = lists.sortWith($keys, compareNumbers);
     }
-    def out as json.Value init json.map();
+    def sorted as map of string to json.Value;
     for (def k in $keys) {
-        $out = json.set($out, pointer($k), $values[$k]);
+        $sorted[$k] = $values[$k];
     }
-    return $out;
+    return json.map($sorted);
 }
 
 /**

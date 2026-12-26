@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - the well-known types with a special ProtoJSON form: Timestamp,
 # Duration, FieldMask, Struct, Value, ListValue, Any and the nine wrappers.
@@ -441,7 +441,8 @@ func validDate(y as int, m as int, d as int) as bool {
  * @return {list of int} `[seconds, nanos]`
  */
 func parseTimestamp(text as string, path as string) as list of int {
-    def bad as string init "Timestamp expects RFC 3339 like 1972-01-01T10:00:20.021Z, got \"{$text}\"";
+    def bad as string init "Timestamp expects RFC 3339 like 1972-01-01T10:00:20.021Z, got " +
+        "\"{$text}\"";
     if (len($text) < 20 or $text[4..5] != "-" or $text[7..8] != "-" or $text[10..11] != "T" or
         $text[13..14] != ":" or $text[16..17] != ":") {
         fail($bad, $path);

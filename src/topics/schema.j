@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # protobuf - reading a FileDescriptorSet into a Schema, and looking types up
 # in it. Spliced into protobuf.j via include.
@@ -341,7 +341,8 @@ func readField(data as bytes, owner as string) as RawField {
             when 9 { $r.oneofIndex = descInt($f, "FieldDescriptorProto.oneof_index", $owner); }
             when 10 { $r.desc.jsonName = descString($f, "FieldDescriptorProto.json_name", $owner); }
             when 17 {
-                $r.proto3Optional = descInt($f, "FieldDescriptorProto.proto3_optional", $owner) != 0;
+                $r.proto3Optional = descInt($f, "FieldDescriptorProto.proto3_optional", $owner) !=
+                    0;
             }
         }
     }

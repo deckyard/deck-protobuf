@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # protobuf cheatsheet
 
 Every export of `@deckyard/protobuf`. The guide is
@@ -24,16 +21,16 @@ import "@deckyard/protobuf/" as protobuf;
 
 | Function | Returns | Does |
 |---|---|---|
-| `decode(s, typeName, data)` | `json.Value` | Decodes a binary message into canonical ProtoJSON |
-| `decodeWith(s, typeName, data, o)` | `json.Value` | `decode` shaped by `Options` (defaults, enum numbers, proto names, nesting) |
+| `decode(s, typeName, data, opts?)` | `json.Value` | Decodes a binary message into canonical ProtoJSON, shaped by `Options` (defaults, enum numbers, proto names, nesting) |
+| `decodeWith(s, typeName, data, o)` | `json.Value` | Deprecated for `decode`, removed in 0.3.0 |
 | `toJson(s, typeName, data)` | `string` | `decode`, as compact JSON text |
 
 ## ProtoJSON to binary
 
 | Function | Returns | Does |
 |---|---|---|
-| `encode(s, typeName, v)` | `bytes` | Encodes a ProtoJSON `json.Value` into the binary wire format |
-| `encodeWith(s, typeName, v, o)` | `bytes` | `encode` under `Options.maxDepth` |
+| `encode(s, typeName, v, opts?)` | `bytes` | Encodes a ProtoJSON `json.Value` into the binary wire format, under `Options.maxDepth` |
+| `encodeWith(s, typeName, v, o)` | `bytes` | Deprecated for `encode`, removed in 0.3.0 |
 | `fromJson(s, typeName, text)` | `bytes` | `encode` from JSON text |
 
 ## Constants
@@ -50,9 +47,9 @@ import "@deckyard/protobuf/" as protobuf;
 
 | Field | Meaning |
 |---|---|
-| `emitDefaults as bool` | `decodeWith` also writes fields without presence that hold their default |
-| `enumsAsInts as bool` | `decodeWith` writes enum numbers instead of names |
-| `protoNames as bool` | `decodeWith` keys by `.proto` field name instead of JSON name |
+| `emitDefaults as bool` | `decode` also writes fields without presence that hold their default |
+| `enumsAsInts as bool` | `decode` writes enum numbers instead of names |
+| `protoNames as bool` | `decode` keys by `.proto` field name instead of JSON name |
 | `maxDepth as int` | message nesting allowed; 0 is the default, below 0 or above it refused |
 
 ### `SchemaError`
