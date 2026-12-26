@@ -1,9 +1,14 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Summary
 
 [Introduction](index.md)
+
+# Guides
+
+- [Getting a schema](schema.md)
+- [Reading what comes out](reading.md)
+- [Writing messages](writing.md)
+- [Errors](errors.md)
+- [Next to core `protobuf`](core.md)
 
 # Reference
 
