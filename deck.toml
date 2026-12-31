@@ -1,6 +1,6 @@
 [package]
 name = "@deckyard/protobuf"
-version = "0.2.0"
+version = "0.3.0"
 description = "Protocol Buffers by schema: descriptors from a FileDescriptorSet, messages as canonical ProtoJSON over the core protobuf wire library"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
