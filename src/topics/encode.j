@@ -43,22 +43,6 @@ export func encode(s as Schema, typeName as string, v as json.Value, opts? as Op
 }
 
 /**
- * `encode` under a lower nesting limit.
- *
- * @param s {Schema} the schema
- * @param typeName {string} the message type's full name
- * @param v {json.Value} the message in ProtoJSON form
- * @param o {Options} the options
- * @return {bytes} the encoded message
- * @throws protoschema as `encode`
- * @throws limit messages nested deeper than the limit
- * @deprecated use `protobuf.encode`; removed in 0.3.0
- */
-export func encodeWith(s as Schema, typeName as string, v as json.Value, o as Options) as bytes {
-    return encode($s, $typeName, $v, $o);
-}
-
-/**
  * Encode ProtoJSON text into the binary wire format.
  *
  * @param s {Schema} the schema

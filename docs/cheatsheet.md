@@ -21,8 +21,7 @@ import "@deckyard/protobuf/" as protobuf;
 
 | Function | Returns | Does |
 |---|---|---|
-| `decode(s, typeName, data, opts?)` | `json.Value` | Decodes a binary message into canonical ProtoJSON, shaped by `Options` (defaults, enum numbers, proto names, nesting) |
-| `decodeWith(s, typeName, data, o)` | `json.Value` | Deprecated for `decode`, removed in 0.3.0 |
+| `decode(s, typeName, data, opts?)` | `json.Value` | Decodes a binary message into canonical ProtoJSON, shaped by `Options` (defaults, enum numbers, proto names, nesting, element limit) |
 | `toJson(s, typeName, data)` | `string` | `decode`, as compact JSON text |
 
 ## ProtoJSON to binary
@@ -30,7 +29,6 @@ import "@deckyard/protobuf/" as protobuf;
 | Function | Returns | Does |
 |---|---|---|
 | `encode(s, typeName, v, opts?)` | `bytes` | Encodes a ProtoJSON `json.Value` into the binary wire format, under `Options.maxDepth` |
-| `encodeWith(s, typeName, v, o)` | `bytes` | Deprecated for `encode`, removed in 0.3.0 |
 | `fromJson(s, typeName, text)` | `bytes` | `encode` from JSON text |
 
 ## Constants
@@ -39,6 +37,7 @@ import "@deckyard/protobuf/" as protobuf;
 |---|---|---|
 | `ERROR_KIND` | `"protoschema"` | the kind of every `SchemaError` |
 | `MAX_DEPTH` | `100` | default message nesting |
+| `MAX_ELEMENTS` | `1000000` | default values in repeated fields and maps |
 | `MAX_DEPTH_TINY` | `24` | default message nesting on `jennifer-tiny` |
 
 ## Types
@@ -51,6 +50,7 @@ import "@deckyard/protobuf/" as protobuf;
 | `enumsAsInts as bool` | `decode` writes enum numbers instead of names |
 | `protoNames as bool` | `decode` keys by `.proto` field name instead of JSON name |
 | `maxDepth as int` | message nesting allowed; 0 is the default, below 0 or above it refused |
+| `maxElements as int` | values `decode` reads into the repeated fields and maps of a message, nested ones included; 0 is the default, below 0 refused |
 
 ### `SchemaError`
 

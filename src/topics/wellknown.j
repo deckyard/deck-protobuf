@@ -94,7 +94,7 @@ func wellKnownInt(
  * @param data {bytes} the encoded message
  * @param o {Options} the options
  * @param depth {int} its nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {json.Value} the special form
  */
@@ -104,12 +104,10 @@ func decodeWellKnown(
     data as bytes,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
     if (lists.contains(WRAPPERS, $md.name)) {
-        return json.get(
-            decodePlain($s, $md, $data, innerOptions($o), $depth, $limit, $path),
-            "/value");
+        return json.get(decodePlain($s, $md, $data, innerOptions($o), $depth, $b, $path), "/value");
     }
     match ($md.name) {
         when "google.protobuf.Timestamp" {
@@ -128,7 +126,7 @@ func decodeWellKnown(
         }
         when "google.protobuf.FieldMask" {
             def paths as list of string init json.asStrings(
-                decodePlain($s, $md, $data, innerOptions($o), $depth, $limit, $path),
+                decodePlain($s, $md, $data, innerOptions($o), $depth, $b, $path),
                 "/paths");
             def out as list of string;
             for (def p in $paths) {
@@ -142,19 +140,19 @@ func decodeWellKnown(
         }
         when "google.protobuf.Struct" {
             return json.get(
-                decodePlain($s, $md, $data, innerOptions($o), $depth, $limit, $path),
+                decodePlain($s, $md, $data, innerOptions($o), $depth, $b, $path),
                 "/fields");
         }
         when "google.protobuf.ListValue" {
             return json.get(
-                decodePlain($s, $md, $data, innerOptions($o), $depth, $limit, $path),
+                decodePlain($s, $md, $data, innerOptions($o), $depth, $b, $path),
                 "/values");
         }
         when "google.protobuf.Value" {
             def inner as Options init $o;
             $inner.emitDefaults = false;
             $inner.protoNames = false;
-            def v as json.Value init decodePlain($s, $md, $data, $inner, $depth, $limit, $path);
+            def v as json.Value init decodePlain($s, $md, $data, $inner, $depth, $b, $path);
             def keys as list of string init json.keys($v);
             if (len($keys) == 0) {
                 fail("Value has none of its kinds set", $path);
@@ -167,7 +165,7 @@ func decodeWellKnown(
             return $x;
         }
     }
-    return decodeAny($s, $md, $data, $o, $depth, $limit, $path);
+    return decodeAny($s, $md, $data, $o, $depth, $b, $path);
 }
 
 /**
@@ -179,7 +177,7 @@ func decodeWellKnown(
  * @param data {bytes} the encoded Any
  * @param o {Options} the options
  * @param depth {int} its nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {json.Value} the object
  */
@@ -189,7 +187,7 @@ func decodeAny(
     data as bytes,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
     def url as string;
     def parts as list of bytes;
@@ -218,7 +216,7 @@ func decodeAny(
         $value,
         $o,
         $depth + 1,
-        $limit,
+        $b,
         $path + "(" + $inner.name + ")");
     def out as json.Value init json.set(json.map(), "/@type", $url);
     if (isWellKnown($inner.name)) {

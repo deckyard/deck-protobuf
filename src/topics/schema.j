@@ -46,7 +46,8 @@ def struct Gathered {
  * @param set {bytes} the descriptor set
  * @return {Schema} the message and enum types by full name
  * @throws protoschema an editions file, a type name that names nothing in the
- *   set, a type defined twice, a descriptor field of the wrong wire type
+ *   set, a type defined twice, a map entry type without a key and a value or
+ *   with a key type no map can have, a descriptor field of the wrong wire type
  * @throws protobuf malformed wire data (core `protobuf`)
  * @example
  *   def s as protobuf.Schema init protobuf.loadDescriptorSet(fs.readBytes("shop.pb"));
@@ -497,6 +498,27 @@ func resolve(g as Gathered) as Schema {
 }
 
 /**
+ * Refuse a map entry type that no map field could use.
+ *
+ * @param d {MessageDesc} the entry type, its fields resolved
+ * @return {null} nothing
+ */
+func checkMapEntry(d as MessageDesc) as null {
+    if (len($d.fields) != 2 or not maps.has($d.byNumber, 1) or not maps.has($d.byNumber, 2)) {
+        fail("a map entry needs exactly the fields 1 (key) and 2 (value)", $d.name);
+    }
+    for (def f in $d.fields) {
+        if ($f.repeated) {
+            fail("a map entry's {$f.name} cannot be repeated", $d.name);
+        }
+    }
+    def key as string init $d.fields[$d.byNumber[1]].kind;
+    if (lists.contains(["double", "float", "enum", "bytes", "message", "group"], $key)) {
+        fail("a map key cannot be of type {$key}", $d.name);
+    }
+}
+
+/**
  * Resolve one message.
  *
  * @param m {RawMessage} the message as gathered
@@ -563,6 +585,9 @@ func resolveMessage(
         }
         $numbers[] = $f.number;
         $d.fields[] = $f;
+    }
+    if ($m.mapEntry) {
+        checkMapEntry($d);
     }
     for (def o in $m.oneofs) {
         if (maps.has($real, $o)) {

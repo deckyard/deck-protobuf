@@ -5,6 +5,14 @@
 # protobuf - binary wire format to ProtoJSON. Spliced into protobuf.j via
 # include.
 
+# What one decode may use: nesting levels, and values in repeated fields and
+# maps. The count in `used` is shared by every level.
+def struct Budget {
+    depth as int,
+    elements as int,
+    used as kv.Store
+};
+
 # One singular field read from the wire.
 def struct Got {
     present as bool,
@@ -26,14 +34,15 @@ def struct Got {
  * @param typeName {string} the message type's full name
  * @param data {bytes} the encoded message
  * @param opts? {Options} defaults written, enums as numbers, proto names as
- *   keys, a lower nesting limit; left out, none of them
+ *   keys, a lower nesting limit, another element limit; left out, none of them
  * @return {json.Value} the message as a JSON object (or the special form of
  *   a well-known type)
  * @throws protoschema an unknown type, a field of the wrong wire type, a
  *   missing required field, a well-known type out of its range, a `maxDepth`
- *   out of range
+ *   or `maxElements` out of range
  * @throws protobuf malformed wire data or invalid UTF-8 (core `protobuf`)
- * @throws limit messages nested deeper than the limit
+ * @throws limit messages nested deeper than the limit, more values in repeated
+ *   fields and maps than `maxElements`
  * @example
  *   def msg as json.Value init protobuf.decode($s, "test.v1.Point", $wire);
  *   io.printf("%s\n", json.encode($msg));   # {"x":3,"y":4}
@@ -41,26 +50,14 @@ def struct Got {
  *   def full as json.Value init protobuf.decode($s, "test.v1.Point", $wire, $o);
  */
 export func decode(s as Schema, typeName as string, data as bytes, opts? as Options) as json.Value {
-    def limit as int init depthLimit($opts);
+    def b as Budget init Budget{
+        depth: depthLimit($opts),
+        elements: elementLimit($opts),
+        used: kv.open()
+    };
+    defer kv.close($b.used);
     def md as MessageDesc init messageType($s, $typeName);
-    return decodeMessage($s, $md, $data, $opts, 1, $limit, $typeName);
-}
-
-/**
- * `decode` shaped by `Options`.
- *
- * @param s {Schema} the schema
- * @param typeName {string} the message type's full name
- * @param data {bytes} the encoded message
- * @param o {Options} the options
- * @return {json.Value} the message
- * @throws protoschema as `decode`
- * @throws protobuf malformed wire data (core `protobuf`)
- * @throws limit messages nested deeper than the limit
- * @deprecated use `protobuf.decode`; removed in 0.3.0
- */
-export func decodeWith(s as Schema, typeName as string, data as bytes, o as Options) as json.Value {
-    return decode($s, $typeName, $data, $o);
+    return decodeMessage($s, $md, $data, $opts, 1, $b, $typeName);
 }
 
 /**
@@ -72,7 +69,8 @@ export func decodeWith(s as Schema, typeName as string, data as bytes, o as Opti
  * @return {string} compact JSON
  * @throws protoschema as `decode`
  * @throws protobuf malformed wire data (core `protobuf`)
- * @throws limit messages nested deeper than `MAX_DEPTH`
+ * @throws limit messages nested deeper than `MAX_DEPTH`, more values in
+ *   repeated fields and maps than `MAX_ELEMENTS`
  * @example
  *   io.printf("%s\n", protobuf.toJson($s, "test.v1.Point", $wire));
  */
@@ -103,7 +101,7 @@ func refuseGroups(md as MessageDesc, path as string) as null {
  * @param data {bytes} the encoded message
  * @param o {Options} the options
  * @param depth {int} this message's nesting, 1 at the top
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where, for errors
  * @return {json.Value} the message
  */
@@ -113,13 +111,13 @@ func decodeMessage(
     data as bytes,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
-    checkDepth($depth, $limit, $path);
+    checkDepth($depth, $b.depth, $path);
     if (isWellKnown($md.name)) {
-        return decodeWellKnown($s, $md, $data, $o, $depth, $limit, $path);
+        return decodeWellKnown($s, $md, $data, $o, $depth, $b, $path);
     }
-    return decodePlain($s, $md, $data, $o, $depth, $limit, $path);
+    return decodePlain($s, $md, $data, $o, $depth, $b, $path);
 }
 
 /**
@@ -131,7 +129,7 @@ func decodeMessage(
  * @param data {bytes} the encoded message
  * @param o {Options} the options
  * @param depth {int} this message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where, for errors
  * @return {json.Value} the message as an object
  */
@@ -141,7 +139,7 @@ func decodePlain(
     data as bytes,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
     refuseGroups($md, $path);
     def seen as map of int to list of wire.Field;
@@ -178,9 +176,9 @@ func decodePlain(
         def where as string init $path + "." + $fd.name;
         def got as Got;
         if (maps.has($seen, $fd.number)) {
-            $got = fieldJson($s, $fd, $seen[$fd.number], $o, $depth, $limit, $where);
+            $got = fieldJson($s, $fd, $seen[$fd.number], $o, $depth, $b, $where);
         } else {
-            $got = fieldJson($s, $fd, [], $o, $depth, $limit, $where);
+            $got = fieldJson($s, $fd, [], $o, $depth, $b, $where);
         }
         if ($got.present) {
             $out = json.set($out, pointer($key), $got.value);
@@ -199,7 +197,7 @@ func decodePlain(
  * @param occ {list of wire.Field} its occurrences, in wire order; none when absent
  * @param o {Options} the options
  * @param depth {int} the enclosing message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {Got} the value; `present` says whether to write it
  */
@@ -209,21 +207,21 @@ func fieldJson(
     occ as list of wire.Field,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as Got {
     def g as Got;
     if (len($occ) > 0) {
         if ($fd.isMap) {
-            $g.value = decodeMap($s, $fd, $occ, $o, $depth, $limit, $path);
+            $g.value = decodeMap($s, $fd, $occ, $o, $depth, $b, $path);
             $g.present = $o.emitDefaults or json.length($g.value) > 0;
             return $g;
         }
         if ($fd.repeated) {
-            $g.value = decodeRepeated($s, $fd, $occ, $o, $depth, $limit, $path);
+            $g.value = decodeRepeated($s, $fd, $occ, $o, $depth, $b, $path);
             $g.present = $o.emitDefaults or json.length($g.value) > 0;
             return $g;
         }
-        $g = decodeSingular($s, $fd, $occ, $o, $depth, $limit, $path);
+        $g = decodeSingular($s, $fd, $occ, $o, $depth, $b, $path);
         if ($g.present) {
             $g.present = $fd.presence or $o.emitDefaults or not $g.isDefault;
             return $g;
@@ -234,7 +232,7 @@ func fieldJson(
     }
     $g.present = $o.emitDefaults and not $fd.presence;
     if ($g.present) {
-        $g.value = defaultJson($s, $fd, $o, $depth, $limit, $path);
+        $g.value = defaultJson($s, $fd, $o, $depth, $b, $path);
     }
     return $g;
 }
@@ -336,78 +334,130 @@ func numberJson(s as Schema, fd as FieldDesc, n as int, o as Options) as json.Va
 }
 
 /**
- * The values of a repeated scalar, string, bytes or message field.
+ * Count values against the element limit of the whole message, before their
+ * JSON is built.
  *
- * @param s {Schema} the schema
+ * @param b {Budget} the limits of this decode
+ * @param n {int} the values about to be built
+ * @param path {string} where
+ * @return {null} nothing
+ */
+func charge(b as Budget, n as int, path as string) as null {
+    if (kv.incr($b.used, "elements", $n) > $b.elements) {
+        throw Error{
+            kind: "limit",
+            message: "protobuf: repeated fields and maps hold more than {$b.elements} values at " +
+                $path
+        };
+    }
+}
+
+/**
+ * The raw integer values of every occurrence of a repeated numeric or enum
+ * field, counted against the element limit.
+ *
  * @param fd {FieldDesc} the field
  * @param occ {list of wire.Field} its occurrences, in wire order
- * @param o {Options} the options
- * @param depth {int} the enclosing message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
- * @return {list of json.Value} the values
+ * @return {list of int} the values
  */
-func repeatedValues(
-    s as Schema,
+func repeatedInts(
     fd as FieldDesc,
     occ as list of wire.Field,
-    o as Options,
-    depth as int,
-    limit as int,
-    path as string) as list of json.Value {
-    def out as list of json.Value;
+    b as Budget,
+    path as string) as list of int {
+    def out as list of int;
+    def single as int init 0;
     for (def f in $occ) {
         checkWire($fd, $f, true, $path);
-        match ($fd.kind) {
-            when "message" {
-                $out[] = decodeMessage(
-                    $s,
-                    $s.messages[$fd.typeName],
-                    $f.data,
-                    $o,
-                    $depth + 1,
-                    $limit,
-                    $path);
-            }
-            when "string" { $out[] = jsonString(wire.asString($f)); }
-            when "bytes" { $out[] = jsonString(bytesText($f.data)); }
-            when "bool" {
-                for (def b in wire.asPacked("bool", $f)) {
-                    $out[] = jsonBool($b);
-                }
-            }
-            else {
-                for (def x in numberValues($s, $fd, $f, $o)) {
-                    $out[] = $x;
-                }
-            }
+        if ($f.wire != "bytes") {
+            $single = $single + 1;
+        }
+    }
+    charge($b, $single, $path);
+    for (def f in $occ) {
+        def values as list of int init rawInts($fd.kind, $f);
+        if ($f.wire == "bytes") {
+            charge($b, len($values), $path);
+        }
+        if (len($occ) == 1) {
+            return $values;
+        }
+        for (def n in $values) {
+            $out[] = $n;
         }
     }
     return $out;
 }
 
 /**
- * The values of one occurrence of a numeric or enum field (several when
- * packed), without the unknown numbers of a closed enum.
+ * The values of a repeated enum field as a JSON list, without the unknown
+ * numbers of a closed enum.
  *
- * @param s {Schema} the schema
- * @param fd {FieldDesc} the field
- * @param f {wire.Field} the occurrence
+ * @param e {EnumDesc} the enum
+ * @param numbers {list of int} the raw values
  * @param o {Options} the options
- * @return {list of json.Value} the values
+ * @return {json.Value} the list
  */
-func numberValues(
-    s as Schema,
-    fd as FieldDesc,
-    f as wire.Field,
-    o as Options) as list of json.Value {
-    def out as list of json.Value;
-    for (def n in rawInts($fd.kind, $f)) {
-        if (keeps($s, $fd, $n)) {
-            $out[] = numberJson($s, $fd, $n, $o);
+func enumList(e as EnumDesc, numbers as list of int, o as Options) as json.Value {
+    def names as map of int to string;
+    for (def v in $e.values) {
+        if (not maps.has($names, $v.number)) {
+            $names[$v.number] = $v.name;
         }
     }
-    return $out;
+    def kept as list of int;
+    def texts as list of string;
+    for (def n in $numbers) {
+        if (maps.has($names, $n)) {
+            $texts[] = $names[$n];
+            $kept[] = $n;
+        } elseif (not $e.closed) {
+            $kept[] = $n;
+        }
+    }
+    def isNull as bool init $e.name == "google.protobuf.NullValue";
+    if ($o.enumsAsInts and not $isNull) {
+        return json.list($kept);
+    }
+    if (len($texts) == len($kept) and not $isNull) {
+        return json.list($texts);
+    }
+    def mixed as list of json.Value;
+    for (def n in $kept) {
+        $mixed[] = enumJson($e, $n, $o);
+    }
+    return json.list($mixed);
+}
+
+/**
+ * The values of a repeated `float` or `double` field as a JSON list.
+ *
+ * @param kind {string} `"float"` or `"double"`
+ * @param numbers {list of int} the bits of each value
+ * @return {json.Value} the list
+ */
+func floatList(kind as string, numbers as list of int) as json.Value {
+    def finite as list of float;
+    for (def n in $numbers) {
+        if (specialFloat($kind, $n) != "") {
+            break;
+        }
+        $finite[] = finiteFloat($kind, $n);
+    }
+    if (len($finite) == len($numbers)) {
+        return json.list($finite);
+    }
+    def mixed as list of json.Value;
+    for (def n in $numbers) {
+        if ($kind == "float") {
+            $mixed[] = floatJson($n);
+        } else {
+            $mixed[] = doubleJson($n);
+        }
+    }
+    return json.list($mixed);
 }
 
 /**
@@ -435,7 +485,7 @@ func keeps(s as Schema, fd as FieldDesc, n as int) as bool {
  * @param occ {list of wire.Field} its occurrences
  * @param o {Options} the options
  * @param depth {int} the enclosing message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {json.Value} the list
  */
@@ -445,19 +495,54 @@ func decodeRepeated(
     occ as list of wire.Field,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
-    if (lists.contains(["int32", "uint32", "sint32", "fixed32", "sfixed32"], $fd.kind)) {
-        def ints as list of int;
+    if (packable($fd.kind) and $fd.kind != "bool") {
+        def numbers as list of int init repeatedInts($fd, $occ, $b, $path);
+        match ($fd.kind) {
+            when "enum" { return enumList($s.enums[$fd.typeName], $numbers, $o); }
+            when "double", "float" { return floatList($fd.kind, $numbers); }
+            when "uint64", "fixed64" { return json.list(lists.map($numbers, unsignedText)); }
+            when "int64", "sint64", "sfixed64" { return json.list(lists.map($numbers, intText)); }
+        }
+        return json.list($numbers);
+    }
+    if ($fd.kind == "bool") {
+        def flags as list of bool;
         for (def f in $occ) {
             checkWire($fd, $f, true, $path);
-            for (def n in rawInts($fd.kind, $f)) {
-                $ints[] = $n;
+            def values as list of bool init wire.asPacked("bool", $f);
+            charge($b, len($values), $path);
+            for (def x in $values) {
+                $flags[] = $x;
             }
         }
-        return json.list($ints);
+        return json.list($flags);
     }
-    return json.list(repeatedValues($s, $fd, $occ, $o, $depth, $limit, $path));
+    charge($b, len($occ), $path);
+    def texts as list of string;
+    def messages as list of json.Value;
+    for (def f in $occ) {
+        checkWire($fd, $f, false, $path);
+        match ($fd.kind) {
+            when "string" { $texts[] = wire.asString($f); }
+            when "bytes" { $texts[] = bytesText($f.data); }
+            else {
+                $messages[] = decodeMessage(
+                    $s,
+                    $s.messages[$fd.typeName],
+                    $f.data,
+                    $o,
+                    $depth + 1,
+                    $b,
+                    $path);
+            }
+        }
+    }
+    if ($fd.kind == "message") {
+        return json.list($messages);
+    }
+    return json.list($texts);
 }
 
 /**
@@ -469,7 +554,7 @@ func decodeRepeated(
  * @param occ {list of wire.Field} its occurrences, at least one
  * @param o {Options} the options
  * @param depth {int} the enclosing message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {Got} the value, and whether it is present and the default
  */
@@ -479,7 +564,7 @@ func decodeSingular(
     occ as list of wire.Field,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as Got {
     def g as Got;
     if ($fd.kind == "message") {
@@ -495,7 +580,7 @@ func decodeSingular(
             binary.join($parts),
             $o,
             $depth + 1,
-            $limit,
+            $b,
             $path);
         return $g;
     }
@@ -518,10 +603,10 @@ func decodeSingular(
         }
         when "bool" {
             checkWire($fd, $f, false, $path);
-            def b as bool init wire.asBool($f);
+            def flag as bool init wire.asBool($f);
             $g.present = true;
-            $g.isDefault = not $b;
-            $g.value = jsonBool($b);
+            $g.isDefault = not $flag;
+            $g.value = jsonBool($flag);
             return $g;
         }
     }
@@ -550,7 +635,7 @@ func decodeSingular(
  * @param fd {FieldDesc} the field
  * @param o {Options} the options
  * @param depth {int} the enclosing message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {json.Value} the default
  */
@@ -559,7 +644,7 @@ func defaultJson(
     fd as FieldDesc,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
     if ($fd.isMap) {
         return json.map();
@@ -575,7 +660,7 @@ func defaultJson(
                 binary.make(0),
                 $o,
                 $depth + 1,
-                $limit,
+                $b,
                 $path);
         }
         when "string", "bytes" { return jsonString(""); }
@@ -593,7 +678,7 @@ func defaultJson(
  * @param occ {list of wire.Field} its entries, in wire order
  * @param o {Options} the options
  * @param depth {int} the enclosing message's nesting
- * @param limit {int} the nesting limit
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {json.Value} the object
  */
@@ -603,12 +688,13 @@ func decodeMap(
     occ as list of wire.Field,
     o as Options,
     depth as int,
-    limit as int,
+    b as Budget,
     path as string) as json.Value {
     def entry as MessageDesc init $s.messages[$fd.typeName];
     def keyFd as FieldDesc init $entry.fields[$entry.byNumber[1]];
     def valueFd as FieldDesc init $entry.fields[$entry.byNumber[2]];
     def values as map of string to json.Value;
+    charge($b, len($occ), $path);
     for (def f in $occ) {
         checkWire($fd, $f, false, $path);
         def keyOcc as list of wire.Field;
@@ -620,13 +706,13 @@ func decodeMap(
                 $valueOcc[] = $x;
             }
         }
-        def key as string init mapKeyText($s, $keyFd, $keyOcc, $o, $path);
+        def key as string init mapKeyText($s, $keyFd, $keyOcc, $o, $b, $path);
         def where as string init $path + "[\"" + $key + "\"]";
         if (len($valueOcc) == 0) {
-            $values[$key] = defaultJson($s, $valueFd, $o, $depth, $limit, $where);
+            $values[$key] = defaultJson($s, $valueFd, $o, $depth, $b, $where);
             continue;
         }
-        def got as Got init decodeSingular($s, $valueFd, $valueOcc, $o, $depth, $limit, $where);
+        def got as Got init decodeSingular($s, $valueFd, $valueOcc, $o, $depth, $b, $where);
         if ($got.present) {
             $values[$key] = $got.value;
         }
@@ -663,6 +749,7 @@ func compareNumbers(a as string, b as string) as int {
  * @param keyFd {FieldDesc} the entry's key field
  * @param occ {list of wire.Field} the key's occurrences, maybe none
  * @param o {Options} the options
+ * @param b {Budget} the limits of this decode
  * @param path {string} where
  * @return {string} the key
  */
@@ -671,6 +758,7 @@ func mapKeyText(
     keyFd as FieldDesc,
     occ as list of wire.Field,
     o as Options,
+    b as Budget,
     path as string) as string {
     if (len($occ) == 0) {
         match ($keyFd.kind) {
@@ -679,7 +767,7 @@ func mapKeyText(
         }
         return "0";
     }
-    def g as Got init decodeSingular($s, $keyFd, $occ, $o, 0, 1, $path);
+    def g as Got init decodeSingular($s, $keyFd, $occ, $o, 0, $b, $path);
     match (json.typeOf($g.value)) {
         when "string" { return json.asString($g.value); }
         when "bool" { if (json.asBool($g.value)) {

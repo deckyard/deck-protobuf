@@ -35,6 +35,7 @@ use decimal;
 use encoding;
 use io;
 use json;
+use kv;
 use lists;
 use maps;
 use math;
@@ -50,6 +51,9 @@ export def const MAX_DEPTH as int init 100;
 
 /** The nesting default on `jennifer-tiny`, whose call depth is smaller. */
 export def const MAX_DEPTH_TINY as int init 24;
+
+/** Values `decode` reads into the repeated fields and maps of one message by default. */
+export def const MAX_ELEMENTS as int init 1000000;
 
 /**
  * Data that does not fit the schema, or a schema the deck cannot use.
@@ -166,7 +170,8 @@ export def struct Schema {
 };
 
 /**
- * How `decode` writes ProtoJSON and how deep both directions go.
+ * How `decode` writes ProtoJSON, how much it reads, and how deep both
+ * directions go.
  *
  * @field emitDefaults {bool} also write fields without presence that hold
  *   their default (`0`, `""`, `false`, the first enum value, `[]`, `{}`);
@@ -177,12 +182,16 @@ export def struct Schema {
  * @field maxDepth {int} message nesting allowed; 0 keeps the default
  *   (`MAX_DEPTH`, `MAX_DEPTH_TINY` on `jennifer-tiny`), a negative value or
  *   one above the default is refused. Deeper data throws `"limit"`
+ * @field maxElements {int} values `decode` reads into repeated fields and maps,
+ *   counted over the whole message with everything nested in it; 0 keeps the
+ *   default (`MAX_ELEMENTS`), a negative value is refused. More throw `"limit"`
  */
 export def struct Options {
     emitDefaults as bool init false,
     enumsAsInts as bool init false,
     protoNames as bool init false,
-    maxDepth as int init 0
+    maxDepth as int init 0,
+    maxElements as int init 0
 };
 
 include "topics/scalars.j";

@@ -193,13 +193,6 @@ func testAnUnknownClosedEnumLeavesTheMapEntryBefore() {
     testing.assertEqual(decode2("legacy.Picks", $data), '{"shades":{"k":"DARK"}}');
 }
 
-func testDecodeWithIsDecode() {
-    def o as Options init Options{enumsAsInts: true};
-    testing.assertEqual(
-        json.encode(decodeWith(schema3(), "test.v1.Shape", unbase64(WIRE_SHAPE), $o)),
-        json.encode(decode(schema3(), "test.v1.Shape", unbase64(WIRE_SHAPE), $o)));
-}
-
 func testRequiredFieldsMustBeThere() {
     testing.assertThrowsArgs("decode2", ["legacy.Record", ""], ERROR_KIND);
     def inner as string init wireText([wire.stringField(1, "r"), wire.messageField(7, [])]);
@@ -278,6 +271,72 @@ func testTheDefaultNestingLimitHolds() {
     def top as int init depthLimit(options());
     testing.assertEqual(json.typeOf(decodeNested($top - 1, 0)), "map");
     testing.assertThrowsArgs("decodeNested", [$top, 0], "limit");
+}
+
+func decodeCapped(typeName as string, data as string, max as int) as string {
+    def o as Options init options();
+    $o.maxElements = $max;
+    return json.encode(decode(schema3(), $typeName, unbase64($data), $o));
+}
+
+func testElementsAreCountedOverTheWholeMessage() {
+    def cases as list of list of string init [
+        # three values each: packed, one per field, strings, map entries, nested lists
+        ["test.v1.Repeats", wireText([wire.packedField("bool", 9, [true, false, true])])],
+        [
+            "test.v1.Repeats",
+            wireText([wire.packedField("int32", 1, [1, 2]), wire.varintField(1, 3)])
+        ],
+        ["test.v1.Repeats", wireText([wire.packedField("double", 3, [0.5, 1.5, 2.5])])],
+        [
+            "test.v1.Repeats",
+            wireText([
+                wire.stringField(5, "a"),
+                wire.bytesField(6, binary.make(1)),
+                wire.packedField("sint64", 11, [4])
+            ])
+        ],
+        [
+            "test.v1.Shape",
+            wireText([
+                wire.messageField(7, [wire.stringField(1, "a")]),
+                wire.messageField(7, [wire.stringField(1, "b")]),
+                wire.messageField(8, [wire.varintField(1, 1)])
+            ])
+        ],
+        [
+            "test.v1.Node",
+            wireText([
+                wire.messageField(3, [wire.messageField(3, [wire.stringField(1, "in")])]),
+                wire.messageField(3, [wire.stringField(1, "b")])
+            ])
+        ]
+    ];
+    for (def c in $cases) {
+        testing.assertEqual(decodeCapped($c[0], $c[1], 3), decode3($c[0], $c[1]));
+        testing.assertThrowsArgs("decodeCapped", [$c[0], $c[1], 2], "limit");
+    }
+    testing.assertThrowsArgs("decodeCapped", ["test.v1.Point", "", -1], ERROR_KIND);
+    # one call's count does not reach the next
+    testing.assertEqual(elementLimit(options()), MAX_ELEMENTS);
+}
+
+func testRepeatedNumbersMixNamesAndNumbers() {
+    def o as Options init options();
+    def data as bytes init wire.encode([
+        wire.packedField("enum", 7, [1, 42, 0]),
+        wire.packedField("double", 3, [0.5]),
+        wire.packedField("sfixed64", 3, [DOUBLE_NAN, float64Bits(-0.0)]),
+        wire.packedField("fixed32", 10, [FLOAT_INF, float32Bits(0.1)])
+    ]);
+    testing.assertEqual(
+        json.encode(decode(schema3(), "test.v1.Repeats", $data, $o)),
+        '{"doubles":[0.5,"NaN",-0.0],"colors":["COLOR_RED",42,"COLOR_UNSPECIFIED"],' +
+            '"floats":["Infinity",0.1]}');
+    $o.enumsAsInts = true;
+    testing.assertEqual(
+        json.encode(json.get(decode(schema3(), "test.v1.Repeats", $data, $o), "/colors")),
+        "[1,42,0]");
 }
 
 func testToJsonIsCompactText() {

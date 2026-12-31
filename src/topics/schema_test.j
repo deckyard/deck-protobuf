@@ -102,6 +102,66 @@ func testLoadRefusesWhatItCannotUse() {
     testing.assertThrowsArgs("loadText", ["/w=="], "protobuf");
 }
 
+# A set of one file: message t.M with a repeated field of its map entry type
+# t.M.E, which has these fields as [number, label, type].
+func entrySet(fields as list of list of int) as string {
+    def entry as list of wire.Field init [wire.stringField(1, "E")];
+    for (def f in $fields) {
+        $entry[] = wire.messageField(
+            2,
+            [
+                wire.stringField(1, "f" + convert.toString($f[0])),
+                wire.varintField(3, $f[0]),
+                wire.varintField(4, $f[1]),
+                wire.varintField(5, $f[2])
+            ]);
+    }
+    $entry[] = wire.messageField(7, [wire.boolField(7, true)]);
+    return wireText([
+        wire.messageField(
+            1,
+            [
+                wire.stringField(1, "t.proto"),
+                wire.stringField(2, "t"),
+                wire.messageField(
+                    4,
+                    [
+                        wire.stringField(1, "M"),
+                        wire.messageField(
+                            2,
+                            [
+                                wire.stringField(1, "m"),
+                                wire.varintField(3, 1),
+                                wire.varintField(4, 3),
+                                wire.varintField(5, 11),
+                                wire.stringField(6, ".t.M.E")
+                            ]),
+                        wire.messageField(3, $entry)
+                    ]),
+                wire.stringField(12, "proto3")
+            ])
+    ]);
+}
+
+func testMapEntriesNeedAKeyAndAValue() {
+    # type 5 is int32, 9 string, 1 double, 12 bytes; label 1 optional, 3 repeated
+    def s as Schema init loadText(entrySet([[1, 1, 9], [2, 1, 5]]));
+    testing.assertTrue(fieldNamed(messageType($s, "t.M"), "m").isMap);
+    def bad as list of list of list of int init [
+        [],
+        [[1, 1, 9]],
+        [[1, 1, 9], [3, 1, 5]],
+        [[1, 1, 9], [2, 1, 5], [3, 1, 5]],
+        [[1, 1, 9], [2, 3, 5]],
+        [[1, 3, 9], [2, 1, 5]],
+        [[1, 1, 1], [2, 1, 5]],
+        [[1, 1, 12], [2, 1, 5]]
+    ];
+    for (def fields in $bad) {
+        testing.assertThrowsArgs("loadText", [entrySet($fields)], ERROR_KIND);
+    }
+}
+
 func testEditionsRefusalNamesTheFile() {
     try {
         loadText(SET_EDITIONS);

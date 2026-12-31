@@ -319,40 +319,54 @@ func smallInteger(n as int, kind as string, path as string) as int {
 }
 
 /**
- * The ProtoJSON value of a double from its 64 bits.
+ * An integer as decimal text.
  *
- * @param bits {int} the IEEE 754 binary64 pattern
- * @return {json.Value} a number, or "NaN", "Infinity", "-Infinity"
+ * @param n {int} the integer
+ * @return {string} its digits
  */
-func doubleJson(bits as int) as json.Value {
-    if ((($bits >> 52) & 0x7FF) == 0x7FF) {
-        if (($bits & 0xFFFFFFFFFFFFF) != 0) {
-            return jsonString("NaN");
-        }
-        if ($bits < 0) {
-            return jsonString("-Infinity");
-        }
-        return jsonString("Infinity");
-    }
-    return jsonFloat(binary.readFloat("le", binary.fromInt("le", $bits, 8), 0, 8));
+func intText(n as int) as string {
+    return convert.toString($n);
 }
 
 /**
- * The ProtoJSON value of a float from its 32 bits: the shortest decimal
+ * ProtoJSON's text for a float or double that is no number.
+ *
+ * @param kind {string} `"float"` (32 bits) or `"double"` (64 bits)
+ * @param bits {int} the IEEE 754 pattern
+ * @return {string} "NaN", "Infinity" or "-Infinity"; "" for a finite value
+ */
+func specialFloat(kind as string, bits as int) as string {
+    def exponent as bool init (($bits >> 52) & 0x7FF) == 0x7FF;
+    def fraction as int init $bits & 0xFFFFFFFFFFFFF;
+    def negative as bool init $bits < 0;
+    if ($kind == "float") {
+        $exponent = (($bits >> 23) & 0xFF) == 0xFF;
+        $fraction = $bits & 0x7FFFFF;
+        $negative = ($bits >> 31) == 1;
+    }
+    if (not $exponent) {
+        return "";
+    }
+    if ($fraction != 0) {
+        return "NaN";
+    }
+    if ($negative) {
+        return "-Infinity";
+    }
+    return "Infinity";
+}
+
+/**
+ * A finite float or double from its bits. A float is the shortest decimal
  * that reads back as the same float32 (`0.1`, not `0.10000000149011612`).
  *
- * @param bits {int} the IEEE 754 binary32 pattern, 0 to 2^32 - 1
- * @return {json.Value} a number, or "NaN", "Infinity", "-Infinity"
+ * @param kind {string} `"float"` (32 bits) or `"double"` (64 bits)
+ * @param bits {int} the IEEE 754 pattern
+ * @return {float} the number
  */
-func floatJson(bits as int) as json.Value {
-    if ((($bits >> 23) & 0xFF) == 0xFF) {
-        if (($bits & 0x7FFFFF) != 0) {
-            return jsonString("NaN");
-        }
-        if (($bits >> 31) == 1) {
-            return jsonString("-Infinity");
-        }
-        return jsonString("Infinity");
+func finiteFloat(kind as string, bits as int) as float {
+    if ($kind == "double") {
+        return binary.readFloat("le", binary.fromInt("le", $bits, 8), 0, 8);
     }
     def x as float init binary.readFloat("le", binary.fromUint("le", $bits, 4), 0, 4);
     for (def digits in 0..9) {
@@ -360,10 +374,38 @@ func floatJson(bits as int) as json.Value {
             "%f|sci=true|prec=" + convert.toString($digits),
             $x));
         if (float32Bits($y) == $bits) {
-            return jsonFloat($y);
+            return $y;
         }
     }
-    return jsonFloat($x);
+    return $x;
+}
+
+/**
+ * The ProtoJSON value of a double from its 64 bits.
+ *
+ * @param bits {int} the IEEE 754 binary64 pattern
+ * @return {json.Value} a number, or "NaN", "Infinity", "-Infinity"
+ */
+func doubleJson(bits as int) as json.Value {
+    def special as string init specialFloat("double", $bits);
+    if ($special != "") {
+        return jsonString($special);
+    }
+    return jsonFloat(finiteFloat("double", $bits));
+}
+
+/**
+ * The ProtoJSON value of a float from its 32 bits.
+ *
+ * @param bits {int} the IEEE 754 binary32 pattern, 0 to 2^32 - 1
+ * @return {json.Value} a number, or "NaN", "Infinity", "-Infinity"
+ */
+func floatJson(bits as int) as json.Value {
+    def special as string init specialFloat("float", $bits);
+    if ($special != "") {
+        return jsonString($special);
+    }
+    return jsonFloat(finiteFloat("float", $bits));
 }
 
 /**
@@ -594,6 +636,22 @@ func depthLimit(o as Options) as int {
         return $top;
     }
     return $o.maxDepth;
+}
+
+/**
+ * The element limit for one decode.
+ *
+ * @param o {Options} the caller's options
+ * @return {int} the limit
+ */
+func elementLimit(o as Options) as int {
+    if ($o.maxElements < 0) {
+        fail("maxElements must be 0 or more, got {$o.maxElements}", "");
+    }
+    if ($o.maxElements == 0) {
+        return MAX_ELEMENTS;
+    }
+    return $o.maxElements;
 }
 
 /**

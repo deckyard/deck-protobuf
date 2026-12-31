@@ -85,6 +85,9 @@ scope (it needs HTTP/2).
   `null`), the nine wrappers (their value) and `Any`. `Empty` is an ordinary
   message. They apply only when the set holds them, which it does when a
   schema imports them and the set was built with `--include_imports`.
+- **A map entry type is checked at load**: exactly a key and a value, neither
+  repeated, the key an integer, `bool` or `string`. protoc writes nothing
+  else; a set that does fails in `loadDescriptorSet`, not at the first map.
 - **`Any` resolves its type in the schema**: the name after the last `/` of
   the type URL must be a message type of the set. There is no resolver for
   URLs outside it. A well-known type inside is `{"@type": ..., "value": ...}`.
@@ -112,6 +115,7 @@ JSON text in `fromJson`) and `"limit"` pass through unchanged.
 | Limit | Default | `jennifer-tiny` | Kind |
 |---|---|---|---|
 | Message nesting (`Options.maxDepth`) | 100 | 24 | `"limit"` |
+| Values in repeated fields and maps (`Options.maxElements`) | 1,000,000 | 1,000,000 | `"limit"` |
 | Fields one message level decodes | core's field budget | core's | `"limit"` |
 | JSON nodes and depth | `json`'s caps | `json`'s | `"limit"` |
 
@@ -121,6 +125,13 @@ default recursion limit. `jennifer-tiny` runs out of call depth at about 45
 levels of a plain message, so its default leaves room for the caller's own
 stack. A lower `maxDepth` is the guard for untrusted input; a higher one is
 refused.
+
+A packed value can take one wire byte and a few hundred bytes of memory, so
+the values of all repeated fields and maps of a message, everything nested in
+it included, count against one limit, before their JSON is built. Lists of
+scalars go to `json` as one native list rather than a `json.Value` each.
+`maxElements` may also be raised; core's packed-value cap and `json`'s node
+cap still hold.
 
 ## Testing and validation
 

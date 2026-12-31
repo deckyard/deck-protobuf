@@ -223,13 +223,6 @@ func testEncodeNestingIsBounded() {
     testing.assertThrowsArgs("encodeNested", [1, -5], ERROR_KIND);
 }
 
-func testEncodeWithIsEncode() {
-    def v as json.Value init json.map({"x": 3});
-    testing.assertEqual(
-        encodeWith(schema3(), "test.v1.Point", $v, Options{}),
-        encode(schema3(), "test.v1.Point", $v));
-}
-
 func testRoundTripsAreStable() {
     for (def c in [
         ["test.v1.Scalars", JSON_SCALARS],
